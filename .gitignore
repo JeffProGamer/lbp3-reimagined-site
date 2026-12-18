@@ -1,0 +1,5 @@
+# Licensed font files: local only, never published here
+assets/fonts/*.otf
+assets/fonts/*.ttf
+assets/fonts/*.woff
+assets/fonts/*.woff2

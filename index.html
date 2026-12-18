@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LBP3 Reimagined</title>
+  <meta name="description" content="LBP3 Reimagined: LittleBigPlanet 3 on PC, with every community level archived from the original servers, live.">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: http: https:; connect-src http: https:; base-uri 'none'; form-action 'self'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="#/">
+      <img src="assets/icon.svg" alt="" width="40" height="40">
+      <span><b>LBP3</b> Reimagined</span>
+    </a>
+    <nav>
+      <a href="#/">Home</a>
+      <a href="#/levels/newest">Levels</a>
+      <a href="#/creators/mostHearted">Creators</a>
+      <a href="#/about">About</a>
+    </nav>
+    <form class="search" id="search" role="search">
+      <input id="search-box" type="search" placeholder="Search 10 million levels, or a creator's name" aria-label="Search levels">
+      <button type="submit">Search</button>
+    </form>
+    <div class="live" id="live" aria-live="polite"><span class="dot"></span><span id="live-text">Connecting…</span></div>
+  </header>
+
+  <main id="main" tabindex="-1"></main>
+
+  <footer>
+    <p>LBP3 Reimagined is a fan project. LittleBigPlanet is a trademark of Sony Interactive Entertainment; this site is not
+      affiliated with Sony or Media Molecule. Levels and profiles are from the community archive of LittleBigPlanet's online
+      servers (February 2023). Server: <a href="https://github.com/LittleBigRefresh/Refresh">Refresh</a> (AGPL-3.0),
+      <a href="https://github.com/JeffProGamer/Refresh/tree/lbp3-reimagined">our build</a> ·
+      <a href="https://github.com/JeffProGamer/LBPPC-private-server">server scripts</a> ·
+      <a href="https://github.com/JeffProGamer/LBPPC">LBPPC</a></p>
+  </footer>
+
+  <script src="assets/config.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>
