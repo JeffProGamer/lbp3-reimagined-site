@@ -95,10 +95,7 @@
 
   const SVG = 'http://www.w3.org/2000/svg';
   function icon(name, label) {
-    if (LBP.icons && POPIT[name]) {
-      return h('span', { class: `ico pop ${name}`, role: label ? 'img' : null, 'aria-label': label || null,
-                         'aria-hidden': label ? null : 'true' }, POPIT[name]);
-    }
+    // our own SVG icon set, consistent at every size (the Popit font's glyphs are uneven, so we don't use it here)
     const svg = document.createElementNS(SVG, 'svg');
     svg.setAttribute('class', `ico ${name}`);
     if (label) { svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', label); }
