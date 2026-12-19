@@ -324,7 +324,7 @@
             level.teamPicked ? h('span', { class: 'badge' }, icon('star'), 'Team Pick') : null,
             flags.map(f => h('span', { class: 'badge soft' }, f))),
           h('a', { class: 'creator', href: who ? `#/user/${encodeURIComponent(who.username)}` : null },
-            who ? picture(who.iconHash, '', '') : blank(''),
+            who ? picture(who.iconHash, 'avatar', `${who.username}'s profile picture`) : blank('avatar'),
             h('div', {}, h('b', {}, who ? who.username : level.originalPublisher || 'unknown'),
               h('span', {}, who && who.statistics ? `${number(who.statistics.publishedLevels)} levels · since ${year(who.joinDate)}` : 'creator'))),
           h('p', { class: 'desc' }, level.description || h('span', { class: 'muted' }, 'No description.')),
