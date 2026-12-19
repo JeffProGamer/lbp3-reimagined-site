@@ -64,8 +64,36 @@
     }
     return el;
   }
+  // LBP's own fonts, when they are installed on this PC (never sent from this site: they aren't ours to publish).
+  // Found by measuring: a font that is installed draws the sample at a different width than the fallback.
+  function installed(family) {
+    try {
+      const ctx = document.createElement('canvas').getContext('2d');
+      const sample = 'mmmwwwll1C7S9AiI';
+      return ['monospace', 'serif'].some(base => {
+        ctx.font = `40px ${base}`; const plain = ctx.measureText(sample).width;
+        ctx.font = `40px "${family}", ${base}`; return ctx.measureText(sample).width !== plain;
+      });
+    } catch (e) { return false; }
+  }
+  const LBP = {
+    heading: ['Eigerdals Heavy', 'EigerdalsHeavy', 'Eigerdals'].some(installed),
+    label: ['Aracne Condensed Regular', 'AracneCondensedRegular', 'Aracne Condensed'].some(installed),
+    icons: ['Popit Regular', 'Popit-Regular', 'Popit'].some(installed),
+  };
+  document.documentElement.classList.toggle('lbp-heading', LBP.heading);
+  document.documentElement.classList.toggle('lbp-label', LBP.label);
+  document.documentElement.classList.toggle('lbp-icons', LBP.icons);
+  // Popit's glyph for each icon (the game's own icon font)
+  const POPIT = { heart: '1', yay: '2', boo: '3', person: 'A', players: 'C', comment: '7', photo: 'S', review: '4',
+                  star: '9', earth: '8', clock: 's', search: '\u00a2', play: '(', level: '8', calendar: 's', trophy: '9' };
+
   const SVG = 'http://www.w3.org/2000/svg';
   function icon(name, label) {
+    if (LBP.icons && POPIT[name]) {
+      return h('span', { class: `ico pop ${name}`, role: label ? 'img' : null, 'aria-label': label || null,
+                         'aria-hidden': label ? null : 'true' }, POPIT[name]);
+    }
     const svg = document.createElementNS(SVG, 'svg');
     svg.setAttribute('class', `ico ${name}`);
     if (label) { svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', label); }
