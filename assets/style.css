@@ -316,3 +316,17 @@ img, svg, .desc, dl.meta dd, .creator { max-width: 100%; }
 .banner-card .banner-img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 14px; display: block;
   border: 2px solid var(--line); background: #211912; }
 .banner-card .blank { aspect-ratio: 16 / 9; border-radius: 14px; }
+
+/* --- home featured banner (a Reimagined Pick, shown big) --- */
+.feature-card { padding: 0; overflow: hidden; }
+.feature-card::after { display: none; }
+.feature { position: relative; display: block; text-decoration: none; color: #fff; border-radius: var(--radius); overflow: hidden; }
+.feature-img { width: 100%; aspect-ratio: 24 / 9; object-fit: cover; display: block; filter: brightness(.92); }
+.feature .blank.feature-img { aspect-ratio: 24 / 9; }
+.feature-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10,6,3,.82) 0%, rgba(10,6,3,.35) 45%, transparent 75%); }
+.feature-tag { position: absolute; top: 14px; left: 14px; }
+.feature-text { position: absolute; left: 20px; bottom: 16px; right: 20px; text-shadow: 0 2px 6px rgba(0,0,0,.7); }
+.feature-text b { font-family: var(--head); font-size: clamp(1.3rem, 3.5vw, 2.1rem); display: block; line-height: 1.1; }
+.feature-text span { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; color: #f3e7cf; font-size: .95rem; margin-top: 4px; }
+.feature:hover .feature-img { filter: brightness(1); transform: scale(1.02); transition: transform .3s ease, filter .3s ease; }
+@media (max-width: 640px) { .feature-img { aspect-ratio: 16 / 9; } }

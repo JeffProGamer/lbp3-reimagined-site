@@ -38,6 +38,9 @@
     return null;
   }
 
+  // connect (a fast /instance check) without waiting on the slow totals count that the live header needs
+  async function ensureOnline() { if (!api) await connect(); return !!api; }
+
   class Busy extends Error {}
   async function get(path) {
     if (!api) throw new Error('offline');
@@ -214,11 +217,11 @@
 
   // ---- home ----
   async function home() {
-    const stats = await refreshLive();
-    if (!stats) return show(offline());
-    const statBox = (value, label, ico) => h('div', { class: 'stat' }, h('b', {}, icon(ico), number(value)), h('span', {}, label));
+    if (!(await ensureOnline())) return show(offline());
+    const statBox = (key, label, ico) => h('div', { class: 'stat' }, h('b', {}, icon(ico), h('span', { 'data-stat': key }, '…')), h('span', {}, label));
     const since = new Date().getFullYear() - 2008;
     show(
+      featuredBanner(),
       h('section', { class: 'card hero' },
         h('div', {},
           h('h1', {}, 'Every level ever shared, ', h('span', { class: 'hand' }, 'back online')),
@@ -229,16 +232,50 @@
             h('a', { class: 'button quiet', href: '#/levels/mostHearted' }, icon('heart'), 'All-time favourites'), ' ',
             h('a', { class: 'button quiet', href: '#/about' }, 'How to play'))),
         h('div', { class: 'stats' },
-          statBox(stats.totalLevels, 'levels', 'level'),
-          statBox(stats.totalUsers, 'creators & players', 'players'),
-          statBox(stats.currentIngamePlayersCount, 'playing now', 'play'),
-          statBox(stats.currentRoomCount, 'rooms open', 'earth'))),
+          statBox('totalLevels', 'levels', 'level'),
+          statBox('totalUsers', 'creators & players', 'players'),
+          statBox('currentIngamePlayersCount', 'playing now', 'play'),
+          statBox('currentRoomCount', 'rooms open', 'earth'))),
       section('Playing now', 'currentlyPlaying', 'Nobody is playing right now.', 'play'),
       section('Reimagined Picks', 'teamPicks', null, 'star'),
       section('All-time most hearted', 'mostHearted', null, 'heart'),
       section('Highest rated', 'highestRated', null, 'yay'),
       people('Top creators', 'mostHearted', 'trophy'),
       section('Lucky dip', 'random', null, 'level'));
+    // fill the live numbers when they arrive (the totals can take a moment to count)
+    refreshLive().then(stats => {
+      if (!stats) return;
+      document.querySelectorAll('[data-stat]').forEach(el => { el.textContent = number(stats[el.getAttribute('data-stat')]); });
+    });
+  }
+
+  function featuredBanner() {
+    const card = h('section', { class: 'card feature-card', hidden: true });
+    (async () => {
+      // feature a level with a real preview image: a Reimagined Pick if one has an image, else an all-time favourite
+      const pickImage = async (route) => {
+        const levels = ((await get(`/levels/${route}?count=4`)).data || []);
+        const thumbs = await Promise.all(levels.map(l => levelThumb(l.levelId)));
+        for (let i = 0; i < levels.length; i++) if (thumbs[i]) return { level: levels[i], hash: thumbs[i] };
+        return null;
+      };
+      try {
+        let found = await pickImage('teamPicks'), tag = 'Reimagined Pick', ico = 'star';
+        if (!found) { found = await pickImage('mostHearted'); tag = 'Community favourite'; ico = 'heart'; }
+        if (!found) return;
+        const lvl = found.level;
+        card.replaceChildren(h('a', { class: 'feature', href: `#/level/${lvl.levelId}` },
+          picture(found.hash, 'feature-img', ''),
+          h('div', { class: 'feature-shade' }),
+          h('div', { class: 'feature-tag badge' }, icon(ico), tag),
+          h('div', { class: 'feature-text' },
+            h('b', {}, lvl.title || `Level ${lvl.levelId}`),
+            h('span', {}, icon('person'), 'by ', creatorName(lvl), ' · ',
+              icon('heart'), ' ', short(lvl.hearts), '  ', icon('players'), ' ', short(lvl.uniquePlays)))));
+        card.hidden = false;
+      } catch (e) { /* no feature if it can't load */ }
+    })();
+    return card;
   }
 
   function section(title, route, empty, ico) {
@@ -272,8 +309,8 @@
   }
 
   async function levelList(route, page, query, game) {
-    await refreshLive();
-    if (!api) return show(offline());
+    if (!(await ensureOnline())) return show(offline());
+    refreshLive();
     const known = LEVEL_LISTS.find(l => l[0] === route);
     const base = query ? `#/search/${encodeURIComponent(query)}` : `#/levels/${route}`;
     const link = (p, g = game) => `${base}/${p}${g ? `/${g}` : ''}`;
@@ -297,8 +334,8 @@
   }
 
   async function creatorList(route, page) {
-    await refreshLive();
-    if (!api) return show(offline());
+    if (!(await ensureOnline())) return show(offline());
+    refreshLive();
     const tabs = h('div', { class: 'tabs' },
       h('a', { href: '#/creators/mostHearted', class: route === 'mostHearted' ? 'on' : '' }, icon('trophy'), 'Most hearted'),
       h('a', { href: '#/creators/newest', class: route === 'newest' ? 'on' : '' }, icon('calendar'), 'Newest'));
@@ -315,8 +352,8 @@
 
   // ---- a level ----
   async function levelPage(id) {
-    await refreshLive();
-    if (!api) return show(offline());
+    if (!(await ensureOnline())) return show(offline());
+    refreshLive();
     show(loading());
     let level;
     try { level = (await get(`/levels/id/${encodeURIComponent(id)}`)).data; }
@@ -401,8 +438,8 @@
 
   // ---- a creator ----
   async function userPage(name, page) {
-    await refreshLive();
-    if (!api) return show(offline());
+    if (!(await ensureOnline())) return show(offline());
+    refreshLive();
     show(loading());
     let user;
     try { user = (await get(`/users/name/${encodeURIComponent(name)}`)).data; }
