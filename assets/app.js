@@ -374,12 +374,29 @@
           h('p', { class: 'muted' }, 'The archive kept how many reviews, comments and photos a level had, not the reviews, comments and photos themselves.'))),
       who ? h('section', { class: 'card' },
         h('h2', {}, icon('person'), `More by ${who.username}`, h('a', { class: 'more', href: `#/user/${encodeURIComponent(who.username)}` }, 'All their levels →')), more) : null);
+    // the level's bigger preview image (the archive's wide "thumbnail"), shown as a banner above when there is one
+    const banner = h('section', { class: 'card banner-card', hidden: true });
+    main.prepend(banner);
+    levelThumb(level.levelId).then(hash => {
+      if (!hash || hash === level.iconHash) return;  // nothing, or the same as the icon: no banner
+      banner.replaceChildren(picture(hash, 'banner-img', `${level.title} preview`));
+      banner.hidden = false;
+    });
     if (who) {
       get(`/levels/byUser?u=${encodeURIComponent(who.username)}&count=9`).then(r => {
         const others = r.data.filter(l => l.levelId !== level.levelId).slice(0, 8);
         more.replaceChildren(...(others.length ? others.map(levelCard) : [h('p', { class: 'muted' }, 'This is their only level.')]));
       }).catch(e => more.replaceChildren(problem(e)));
     }
+  }
+
+  async function levelThumb(id) {
+    try {
+      const origin = api.replace(/\/api\/v3$/, '');
+      const r = await fetchWithin(`${origin}/reimagined/thumb/${encodeURIComponent(id)}`, 8000);
+      const j = await r.json();
+      return (j && j.thumbnail) || null;
+    } catch (e) { return null; }
   }
 
   // ---- a creator ----
