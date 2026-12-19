@@ -66,24 +66,26 @@
   }
   // LBP's own fonts, when they are installed on this PC (never sent from this site: they aren't ours to publish).
   // Found by measuring: a font that is installed draws the sample at a different width than the fallback.
-  function installed(family) {
-    try {
-      const ctx = document.createElement('canvas').getContext('2d');
-      const sample = 'mmmwwwll1C7S9AiI';
-      return ['monospace', 'serif'].some(base => {
-        ctx.font = `40px ${base}`; const plain = ctx.measureText(sample).width;
-        ctx.font = `40px "${family}", ${base}`; return ctx.measureText(sample).width !== plain;
-      });
-    } catch (e) { return false; }
-  }
-  const LBP = {
-    heading: ['Eigerdals Heavy', 'EigerdalsHeavy', 'Eigerdals'].some(installed),
-    label: ['Aracne Condensed Regular', 'AracneCondensedRegular', 'Aracne Condensed'].some(installed),
-    icons: ['Popit Regular', 'Popit-Regular', 'Popit'].some(installed),
+  // The browser is asked to load each font straight from this PC by its exact names (full name, PostScript name):
+  // it either finds it or says no. Registered as LBPHeading, LBPLabel and LBPIcons, which the stylesheet uses.
+  const LBP = { heading: false, label: false, icons: false };
+  const LOCAL = {
+    heading: ['LBPHeading', ['EigerdalsHeavy', 'Eigerdals Heavy', 'Eigerdals-Heavy', 'Eigerdals']],
+    label: ['LBPLabel', ['AracneCondensedRegular', 'Aracne Condensed Regular Condensed Regular', 'Aracne Condensed Regular', 'Aracne Condensed']],
+    icons: ['LBPIcons', ['Popit-Regular', 'Popit Regular Regular', 'Popit Regular', 'Popit']],
   };
-  document.documentElement.classList.toggle('lbp-heading', LBP.heading);
-  document.documentElement.classList.toggle('lbp-label', LBP.label);
-  document.documentElement.classList.toggle('lbp-icons', LBP.icons);
+  const fontsReady = Promise.all(Object.entries(LOCAL).map(async ([key, [family, names]]) => {
+    for (const name of names) {
+      try {
+        const face = new FontFace(family, `local("${name}")`);
+        await face.load();
+        document.fonts.add(face);
+        LBP[key] = true;
+        document.documentElement.classList.add(`lbp-${key}`);
+        return;
+      } catch (e) { /* not this name */ }
+    }
+  }));
   // Popit's glyph for each icon (the game's own icon font)
   const POPIT = { heart: '1', yay: '2', boo: '3', person: 'A', players: 'C', comment: '7', photo: 'S', review: '4',
                   star: '9', earth: '8', clock: 's', search: '\u00a2', play: '(', level: '8', calendar: 's', trophy: '9' };
@@ -453,6 +455,6 @@
     if (q) location.hash = `#/search/${encodeURIComponent(q)}`;
   });
   window.addEventListener('hashchange', route);
-  route();
+  fontsReady.finally(route);
   setInterval(() => refreshLive(true), Math.max(40, config.refreshSeconds || 60) * 1000);
 })();

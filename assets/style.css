@@ -217,12 +217,12 @@ input.wide { font: inherit; padding: 8px 12px; border-radius: 10px; border: 2px 
 }
 
 /* LBP's own fonts when this PC has them installed (assets/app.js sets these classes); otherwise Fredoka / Amatic SC */
-html.lbp-heading { --head: "Eigerdals Heavy", "EigerdalsHeavy", "Eigerdals", "Fredoka", system-ui, sans-serif; }
+html.lbp-heading { --head: "LBPHeading", "Fredoka", system-ui, sans-serif; }
 html.lbp-heading h1, html.lbp-heading h2, html.lbp-heading h3, html.lbp-heading .brand, html.lbp-heading .stat b,
 html.lbp-heading .button, html.lbp-heading .search button { font-weight: normal; letter-spacing: .01em; }
-html.lbp-label { --hand: "Aracne Condensed Regular", "AracneCondensedRegular", "Aracne Condensed", "Amatic SC", system-ui, sans-serif; }
+html.lbp-label { --hand: "LBPLabel", "Amatic SC", system-ui, sans-serif; }
 html.lbp-label .stat span, html.lbp-label dl.meta dt, html.lbp-label .hand, html.lbp-label .loading { font-weight: normal; }
-.ico.pop { width: auto; height: auto; font-family: "Popit Regular", "Popit-Regular", "Popit"; font-weight: normal;
+.ico.pop { width: auto; height: auto; font-family: "LBPIcons"; font-weight: normal;
   font-style: normal; line-height: 1; display: inline-block; vertical-align: -0.1em; font-size: 1.1em; }
 .blank .ico.pop { font-size: 3rem; width: auto; height: auto; }
 .blank.avatar .ico.pop { font-size: 1.8rem; }
