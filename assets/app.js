@@ -133,10 +133,30 @@
 
   const creatorName = level => (level.publisher && level.publisher.username) || level.originalPublisher || 'unknown';
 
+  // --- personal queue (saved in this browser, no account needed) — lbp.me's Queue, reimagined ---
+  const QKEY = 'lbp3r-queue';
+  const queueGet = () => { try { return JSON.parse(localStorage.getItem(QKEY)) || []; } catch (e) { return []; } };
+  const queueHas = id => queueGet().some(l => l.levelId === id);
+  const queueSave = q => { localStorage.setItem(QKEY, JSON.stringify(q.slice(0, 500))); updateQueueCount(); };
+  const queueToggle = lvl => { const q = queueGet(); const i = q.findIndex(l => l.levelId === lvl.levelId); if (i >= 0) q.splice(i, 1); else q.unshift(lvl); queueSave(q); return i < 0; };
+  const queueRemove = id => queueSave(queueGet().filter(l => l.levelId !== id));
+  function updateQueueCount() { const el = document.getElementById('queue-count'); if (el) { const n = queueGet().length; el.textContent = n ? ` ${n}` : ''; el.className = n ? 'qcount' : ''; } }
+  const levelSnapshot = l => ({ levelId: l.levelId, title: l.title, iconHash: l.iconHash,
+    publisher: l.publisher ? { username: l.publisher.username, iconHash: l.publisher.iconHash } : null,
+    originalPublisher: l.originalPublisher, publishDate: l.publishDate, gameVersion: l.gameVersion,
+    hearts: l.hearts, uniquePlays: l.uniquePlays, yayRatings: l.yayRatings, teamPicked: l.teamPicked });
+  function queueButton(level) {
+    const snap = levelSnapshot(level);
+    const b = h('button', { class: 'button qtoggle' });
+    const paint = () => { const on = queueHas(level.levelId); b.classList.toggle('on', on); b.replaceChildren(icon(on ? 'star' : 'play'), on ? 'In your queue' : 'Add to queue'); };
+    b.addEventListener('click', () => { queueToggle(snap); paint(); });
+    paint(); return b;
+  }
+
   function levelCard(level) {
     return h('a', { class: 'level', href: `#/level/${level.levelId}` },
       h('div', { class: 'pic' }, picture(level.iconHash, '', ''),
-        level.teamPicked ? h('span', { class: 'badge tag' }, icon('star'), 'Team Pick') : null),
+        level.teamPicked ? h('span', { class: 'badge tag' }, icon('star'), 'Reimagined Pick') : null),
       h('div', { class: 'body' },
         h('span', { class: 'title' }, level.title || `Level ${level.levelId}`),
         h('span', { class: 'by' }, icon('person'), creatorName(level), ' · ', year(level.publishDate), ' · ', GAMES[level.gameVersion] || ''),
@@ -205,7 +225,7 @@
           h('p', {}, 'LittleBigPlanet 3 on PC, with the community\'s levels archived from the original servers before they closed: ',
             'every level, every creator, their profile pictures and planets, with the dates they were made, from 2008 to February 2023. ',
             `${since} years of creations, and the timeline goes on from here.`),
-          h('p', {}, h('a', { class: 'button', href: '#/levels/teamPicks' }, icon('star'), 'Team Picks'), ' ',
+          h('p', {}, h('a', { class: 'button', href: '#/levels/teamPicks' }, icon('star'), 'Reimagined Picks'), ' ',
             h('a', { class: 'button quiet', href: '#/levels/mostHearted' }, icon('heart'), 'All-time favourites'), ' ',
             h('a', { class: 'button quiet', href: '#/about' }, 'How to play'))),
         h('div', { class: 'stats' },
@@ -214,7 +234,7 @@
           statBox(stats.currentIngamePlayersCount, 'playing now', 'play'),
           statBox(stats.currentRoomCount, 'rooms open', 'earth'))),
       section('Playing now', 'currentlyPlaying', 'Nobody is playing right now.', 'play'),
-      section('Team Picks', 'teamPicks', null, 'star'),
+      section('Reimagined Picks', 'teamPicks', null, 'star'),
       section('All-time most hearted', 'mostHearted', null, 'heart'),
       section('Highest rated', 'highestRated', null, 'yay'),
       people('Top creators', 'mostHearted', 'trophy'),
@@ -237,7 +257,7 @@
 
   // ---- level lists ----
   const LEVEL_LISTS = [
-    ['newest', 'Newest', 'calendar'], ['teamPicks', 'Team Picks', 'star'], ['mostHearted', 'Most hearted', 'heart'],
+    ['newest', 'Newest', 'calendar'], ['teamPicks', 'Reimagined Picks', 'star'], ['mostHearted', 'Most hearted', 'heart'],
     ['mostUniquelyPlayed', 'Most played', 'players'], ['highestRated', 'Highest rated', 'yay'],
     ['currentlyPlaying', 'Playing now', 'play'], ['random', 'Lucky dip', 'level'],
   ];
@@ -321,8 +341,10 @@
           h('div', { class: 'title-row' },
             h('span', { class: 'badge game' }, GAMES[level.gameVersion] || 'LBP'),
             h('span', { class: 'badge soft' }, kind),
-            level.teamPicked ? h('span', { class: 'badge' }, icon('star'), 'Team Pick') : null,
+            level.teamPicked ? h('span', { class: 'badge' }, icon('star'), 'Reimagined Pick') : null,
             flags.map(f => h('span', { class: 'badge soft' }, f))),
+          h('div', { class: 'actions' }, queueButton(level),
+            h('a', { class: 'button quiet', href: `#/user/${who ? encodeURIComponent(who.username) : ''}` }, icon('person'), 'Creator')),
           h('a', { class: 'creator', href: who ? `#/user/${encodeURIComponent(who.username)}` : null },
             who ? picture(who.iconHash, 'avatar', `${who.username}'s profile picture`) : blank('avatar'),
             h('div', {}, h('b', {}, who ? who.username : level.originalPublisher || 'unknown'),
@@ -395,6 +417,24 @@
     } catch (e) { grid.replaceChildren(problem(e)); }
   }
 
+  // ---- queue ----
+  function queueCard(l) {
+    const wrap = h('div', { class: 'qitem' }, levelCard(l),
+      h('button', { class: 'qremove', title: 'Remove from queue', 'aria-label': 'Remove from queue',
+        onclick: e => { e.preventDefault(); queueRemove(l.levelId); queuePage(); } }, '\u00d7'));
+    return wrap;
+  }
+  function queuePage() {
+    updateQueueCount();
+    const q = queueGet();
+    show(h('section', { class: 'card' },
+      h('div', { class: 'crumbs' }, h('a', { href: '#/' }, 'Home'), ' \u203a Queue'),
+      h('h1', {}, icon('play'), ' Your queue'),
+      h('p', { class: 'muted' }, q.length ? `${q.length} level${q.length > 1 ? 's' : ''}, saved in this browser.` : ''),
+      q.length ? h('div', { class: 'grid' }, q.map(queueCard))
+               : h('p', { class: 'notice' }, 'Your queue is empty. Open any level and choose \u201cAdd to queue\u201d to save it here for later.')));
+  }
+
   // ---- about ----
   async function about() {
     const instance = await connect();
@@ -444,6 +484,7 @@
       case 'level': return levelPage(parts[1]);
       case 'creators': return creatorList(parts[1] === 'newest' ? 'newest' : 'mostHearted', page(parts[2]));
       case 'user': return userPage(parts[1] || '', page(parts[2]));
+      case 'queue': return queuePage();
       case 'about': return about();
       default: return home();
     }
@@ -454,7 +495,7 @@
     const q = document.getElementById('search-box').value.trim();
     if (q) location.hash = `#/search/${encodeURIComponent(q)}`;
   });
-  window.addEventListener('hashchange', route);
-  fontsReady.finally(route);
+  window.addEventListener('hashchange', () => { route(); updateQueueCount(); });
+  fontsReady.finally(() => { route(); updateQueueCount(); });
   setInterval(() => refreshLive(true), Math.max(40, config.refreshSeconds || 60) * 1000);
 })();
