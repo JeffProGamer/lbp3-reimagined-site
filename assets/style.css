@@ -330,3 +330,6 @@ img, svg, .desc, dl.meta dd, .creator { max-width: 100%; }
 .feature-text span { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; color: #f3e7cf; font-size: .95rem; margin-top: 4px; }
 .feature:hover .feature-img { filter: brightness(1); transform: scale(1.02); transition: transform .3s ease, filter .3s ease; }
 @media (max-width: 640px) { .feature-img { aspect-ratio: 16 / 9; } }
+
+/* the game-origin filter is labelled so it reads as a level filter, not a game picker */
+.chips-label { color: var(--ink-soft); font-family: var(--hand); font-weight: 700; font-size: 1.2rem; letter-spacing: .03em; align-self: center; margin-right: 2px; }

@@ -7,7 +7,7 @@
   const main = document.getElementById('main');
   const PAGE = 24;
   const GAMES = ['LBP1', 'LBP2', 'LBP3', 'LBP Vita', 'LBP PSP', 'Website', 'Beta'];
-  const GAME_FILTERS = [['', 'All games'], ['lbp1', 'LBP1'], ['lbp2', 'LBP2'], ['lbp3', 'LBP3']];
+  const GAME_FILTERS = [['', 'All levels'], ['lbp1', 'LBP1'], ['lbp2', 'LBP2'], ['lbp3', 'LBP3']];
   const ARCHIVED = new Date('2023-02-16T00:00:00Z');
 
   // ---- which server ----
@@ -316,8 +316,8 @@
     const link = (p, g = game) => `${base}/${p}${g ? `/${g}` : ''}`;
     const tabs = h('div', { class: 'tabs' }, LEVEL_LISTS.map(([r, name, ico]) =>
       h('a', { href: `#/levels/${r}${game ? `/0/${game}` : ''}`, class: r === route ? 'on' : '' }, icon(ico), name)));
-    const chips = h('div', { class: 'chips' }, GAME_FILTERS.map(([g, name]) =>
-      h('a', { href: link(0, g), class: g === (game || '') ? 'on' : '' }, name)));
+    const chips = h('div', { class: 'chips' }, h('span', { class: 'chips-label' }, 'Levels from:'),
+      GAME_FILTERS.map(([g, name]) => h('a', { href: link(0, g), class: g === (game || '') ? 'on' : '' }, name)));
     const grid = h('div', { class: 'grid' }, loading());
     const pager = h('div', { class: 'pager' });
     show(h('section', { class: 'card' },
@@ -376,7 +376,7 @@
           h('div', { class: 'crumbs' }, h('a', { href: '#/' }, 'Home'), ' › ', h('a', { href: '#/levels/newest' }, 'Levels'), ' › ', `#${level.levelId}`),
           h('h1', {}, level.title || `Level ${level.levelId}`),
           h('div', { class: 'title-row' },
-            h('span', { class: 'badge game' }, GAMES[level.gameVersion] || 'LBP'),
+            h('span', { class: 'badge game', title: 'The game this level was made in' }, 'Level \u00b7 ', GAMES[level.gameVersion] || 'LBP'),
             h('span', { class: 'badge soft' }, kind),
             level.teamPicked ? h('span', { class: 'badge' }, icon('star'), 'Reimagined Pick') : null,
             flags.map(f => h('span', { class: 'badge soft' }, f))),
@@ -405,7 +405,7 @@
         h('div', {}, h('h2', {}, icon('level'), 'Details'),
           h('dl', { class: 'meta' },
             h('dt', {}, 'Players'), h('dd', {}, players, level.sameScreenGame ? ' (same screen)' : ''),
-            h('dt', {}, 'Game'), h('dd', {}, GAMES[level.gameVersion] || '—'),
+            h('dt', {}, 'Made in'), h('dd', {}, (GAMES[level.gameVersion] || 'LBP') + ' \u2014 a community level'),
             h('dt', {}, 'Level ID'), h('dd', {}, String(level.levelId)),
             h('dt', {}, 'Level file'), h('dd', {}, h('code', {}, level.rootLevelHash || '—'))),
           h('p', { class: 'muted' }, 'The archive kept how many reviews, comments and photos a level had, not the reviews, comments and photos themselves.'))),
