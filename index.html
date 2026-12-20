@@ -5,11 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LBP3 Reimagined</title>
   <meta name="description" content="LBP3 Reimagined: LittleBigPlanet 3 on PC, with every community level archived from the original servers, live.">
+  <!-- script-src allows 'unsafe-eval' only because TensorFlow.js (which powers the in-browser NSFW safety check
+       on the account page) JIT-compiles its math kernels with new Function(). Every script is first-party and
+       self-hosted (no CDN, no third-party scripts, no inline scripts), and all server text is inserted as text
+       nodes, never HTML, so there is no attacker-controlled string for eval to run. -->
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: http: https:; connect-src http: https:; base-uri 'none'; form-action 'self'">
+        content="default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self'; img-src 'self' data: blob: http: https:; connect-src http: https:; base-uri 'none'; form-action 'self'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="assets/style.css?v=12">
+  <link rel="stylesheet" href="assets/style.css?v=14">
 </head>
 <body>
   <header class="top">
@@ -43,7 +47,7 @@
       <a href="https://github.com/JeffProGamer/LBPPC">LBPPC</a></p>
   </footer>
 
-  <script src="assets/config.js?v=12"></script>
-  <script src="assets/app.js?v=12"></script>
+  <script src="assets/config.js?v=14"></script>
+  <script src="assets/app.js?v=14"></script>
 </body>
 </html>

@@ -167,6 +167,100 @@
     } catch (e) { return null; }
   }
 
+  // --- custom profile picture: checked for safe-for-everyone content IN THIS BROWSER before it ever uploads ---
+  // The image is classified by NSFWJS (TensorFlow.js), both bundled and served from this site — nothing is sent
+  // to any third party, and nothing uploads unless it passes. The server runs its own check behind this one.
+  let _nsfwModel = null, _nsfwLoading = null;
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src; s.async = true;
+      s.onload = () => resolve();
+      s.onerror = () => reject(new Error('could not load ' + src));
+      document.head.appendChild(s);
+    });
+  }
+  async function nsfwModel() {
+    if (_nsfwModel) return _nsfwModel;
+    if (!_nsfwLoading) _nsfwLoading = (async () => {
+      // Order matters (per NSFWJS docs): TensorFlow.js, then the model and its weight shard (each registers a
+      // global the library reads), then NSFWJS itself, then load(). Everything is served from this site.
+      if (!window.tf) await loadScript('assets/vendor/tf.min.js?v=13');
+      if (!window.model) await loadScript('assets/vendor/mobilenet_v2/model.min.js?v=13');
+      if (!window.group1_shard1of1) await loadScript('assets/vendor/mobilenet_v2/group1-shard1of1.min.js?v=13');
+      if (!window.nsfwjs) await loadScript('assets/vendor/nsfwjs.min.js?v=13');
+      _nsfwModel = await window.nsfwjs.load();   // MobileNetV2, from the globals the two model scripts set above
+      return _nsfwModel;
+    })().catch(err => { _nsfwLoading = null; throw err; });  // let a later attempt retry from scratch
+    return _nsfwLoading;
+  }
+  // The call: block anything that reads as pornographic/hentai at all, or clearly suggestive.
+  function passesSafeCheck(predictions) {
+    const p = {};
+    (predictions || []).forEach(x => { p[x.className] = x.probability; });
+    const porn = p.Porn || 0, hentai = p.Hentai || 0, sexy = p.Sexy || 0;
+    if (porn >= 0.30 || hentai >= 0.30) return false;
+    if (porn + hentai >= 0.45) return false;
+    if (sexy >= 0.60) return false;
+    return true;
+  }
+  // Decode -> scale to <=512px on a canvas (also strips EXIF/metadata) -> moderate -> upload a clean PNG.
+  async function moderateAndUploadAvatar(file, status) {
+    if (!/^image\/(png|jpe?g)$/i.test(file.type)) { status('Please choose a PNG or JPEG image.', 'bad'); return null; }
+    if (file.size > 2 * 1024 * 1024) { status('That image is over 2\u202fMB. Please choose a smaller one.', 'bad'); return null; }
+
+    status('Reading the image\u2026');
+    const url = URL.createObjectURL(file);
+    let img;
+    try {
+      img = await new Promise((resolve, reject) => {
+        const i = new Image();
+        i.onload = () => resolve(i);
+        i.onerror = () => reject(new Error('unreadable'));
+        i.src = url;
+      });
+    } catch (e) { URL.revokeObjectURL(url); status('That file isn\u2019t a readable image.', 'bad'); return null; }
+
+    const maxDim = 512;
+    const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+    const cw = Math.max(1, Math.round(img.naturalWidth * scale));
+    const ch = Math.max(1, Math.round(img.naturalHeight * scale));
+    const canvas = h('canvas'); canvas.width = cw; canvas.height = ch;
+    canvas.getContext('2d').drawImage(img, 0, 0, cw, ch);
+    URL.revokeObjectURL(url);
+
+    let model;
+    try { status('Loading the safety check\u2026 (first time only)'); model = await nsfwModel(); }
+    catch (e) { status('Couldn\u2019t load the safety checker, so nothing was uploaded. Please try again.', 'bad'); return null; }
+
+    status('Checking the image is safe for everyone\u2026');
+    let predictions;
+    try { predictions = await model.classify(canvas); }
+    catch (e) { status('The safety check failed, so nothing was uploaded. Please try again.', 'bad'); return null; }
+    if (!passesSafeCheck(predictions)) {
+      status('That image didn\u2019t pass the safe\u2011for\u2011everyone check, so it wasn\u2019t uploaded. Please pick another.', 'bad');
+      return null;
+    }
+
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) { status('Couldn\u2019t prepare the image. Please try another.', 'bad'); return null; }
+
+    status('Uploading\u2026');
+    const auth = authGet();
+    if (!auth) { status('Please sign in again.', 'bad'); return null; }
+    let r;
+    try {
+      r = await fetch(api + '/users/me/avatar', { method: 'POST', headers: { Authorization: auth.token },
+        body: blob, credentials: 'omit', referrerPolicy: 'no-referrer' });
+    } catch (e) { status('Couldn\u2019t reach the server. Please try again.', 'bad'); return null; }
+    if (r.status === 401) { authSet(null); status('Your session expired \u2014 please sign in again.', 'bad'); return null; }
+    let j = null; try { j = await r.json(); } catch (e) { /* no body */ }
+    if (r.ok && j && j.success) { status('Saved \u2713', 'good'); return j.data; }
+    if (r.status === 422) { status('The server flagged that image as unsafe, so it wasn\u2019t saved.', 'bad'); return null; }
+    status('Couldn\u2019t save: ' + ((j && j.error && j.error.message) || ('server error ' + r.status)), 'bad');
+    return null;
+  }
+
   const creatorName = level => (level.publisher && level.publisher.username) || level.originalPublisher || 'unknown';
 
   // --- personal queue (saved in this browser, no account needed) — lbp.me's Queue, reimagined ---
@@ -556,9 +650,28 @@
     const bio = h('textarea', { class: 'wide', rows: 3, placeholder: 'A short bio\u2026' }, user.description || '');
     const saveMsg = h('span', { class: 'muted' });
     const grid = h('div', { class: 'grid' }, loading());
+
+    // custom profile-picture upload, moderated in-browser before it leaves this PC
+    const avatarWrap = h('div', { class: 'avatarwrap' }, picture(user.iconHash, 'avatar big', `${user.username}'s profile picture`));
+    const fileInput = h('input', { type: 'file', accept: 'image/png,image/jpeg', class: 'visually-hidden' });
+    const upMsg = h('p', { class: 'muted upmsg' });
+    const upBtn = h('button', { class: 'button quiet', type: 'button' }, icon('photo'), 'Upload a picture');
+    const setUpMsg = (text, kind) => { upMsg.textContent = text; upMsg.className = 'upmsg ' + (kind === 'bad' ? 'notice bad' : kind === 'good' ? 'muted good' : 'muted'); };
+    upBtn.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', async () => {
+      const f = fileInput.files && fileInput.files[0];
+      if (!f) return;
+      upBtn.disabled = true;
+      try {
+        const data = await moderateAndUploadAvatar(f, setUpMsg);
+        if (data) avatarWrap.replaceChildren(picture(data.iconHash, 'avatar big', `${user.username}'s profile picture`));
+      } finally { upBtn.disabled = false; fileInput.value = ''; }
+    });
+
     show(
       h('section', { class: 'card detail' },
-        h('div', {}, picture(user.iconHash, 'avatar big', `${user.username}'s profile picture`)),
+        h('div', {}, avatarWrap,
+          h('div', { class: 'avatarupload' }, upBtn, fileInput), upMsg),
         h('div', {},
           h('div', { class: 'crumbs' }, h('a', { href: '#/' }, 'Home'), ' \u203a Your account'),
           h('h1', {}, user.username),
@@ -574,8 +687,9 @@
                 saveMsg.textContent = r.success ? 'Saved \u2713' : ('Couldn\u2019t save: ' + ((r.error && r.error.message) || 'error')); }
               catch (err) { saveMsg.textContent = err.message; }
             } }, bio, h('div', {}, h('button', { class: 'button', type: 'submit' }, 'Save bio'), ' ', saveMsg)),
-          h('p', { class: 'notice' }, 'Your profile picture is set in the LBPPC game (take a photo of your Sackperson in\u2011game) ',
-            'and it syncs here automatically \u2014 the game and this site share the same account.'))),
+          h('p', { class: 'notice' }, 'Upload a picture above, or set it in the LBPPC game (take a photo of your Sackperson in\u2011game) \u2014 ',
+            'either way it syncs between the game and this site, since they share one account. ',
+            'Uploads are checked for safe\u2011for\u2011everyone content in your browser before they\u2019re sent.'))),
       h('section', { class: 'card' }, h('h2', {}, icon('level'), 'Your levels'), grid));
     get(`/levels/byUser?u=${encodeURIComponent(user.username)}&count=12`).then(r => {
       grid.replaceChildren(...(r.data.length ? r.data.map(levelCard) : [h('p', { class: 'muted' }, 'You haven\u2019t published any levels yet.')]));
