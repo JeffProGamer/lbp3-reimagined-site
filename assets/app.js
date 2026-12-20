@@ -135,6 +135,38 @@
   }
   const origin = () => (api || '').replace(/\/api\/v3$/, '');
 
+  // --- your account: sign in with the same LBPPC name + password you made in the launcher ---
+  const AUTH_KEY = 'lbp3r-auth';
+  const authGet = () => { try { return JSON.parse(localStorage.getItem(AUTH_KEY)) || null; } catch (e) { return null; } };
+  const authSet = a => { if (a) localStorage.setItem(AUTH_KEY, JSON.stringify(a)); else localStorage.removeItem(AUTH_KEY); updateAccountLink(); };
+  function updateAccountLink() { const el = document.getElementById('account-link'); if (el) { const a = authGet(); el.textContent = a ? a.username : 'Sign in'; } }
+  async function sha512(text) {
+    const buf = await crypto.subtle.digest('SHA-512', new TextEncoder().encode(text));
+    return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+  async function apiSend(path, body, method, token) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = token;
+    const r = await fetch(api + path, { method, headers, body: JSON.stringify(body), credentials: 'omit', referrerPolicy: 'no-referrer' });
+    if (r.status === 401) { authSet(null); throw new Error('Your session expired. Please sign in again.'); }
+    try { return await r.json(); } catch (e) { return { success: false, error: { message: `Server error (${r.status})` } }; }
+  }
+  async function signIn(name, password) {
+    const email = name.trim().toLowerCase() + '@lbppc.invalid';
+    const reply = await apiSend('/login', { emailAddress: email, passwordSha512: await sha512(password) }, 'POST');
+    if (!reply.success) throw new Error((reply.error && reply.error.message) || 'That name and password didn\u2019t match an account.');
+    authSet({ username: name.trim(), token: reply.data.tokenData });
+    return true;
+  }
+  async function me() {
+    const a = authGet(); if (!a) return null;
+    try {
+      const r = await fetch(api + '/users/me', { headers: { Authorization: a.token }, credentials: 'omit', referrerPolicy: 'no-referrer' });
+      if (r.status === 401) { authSet(null); return null; }
+      const j = await r.json(); return j.success ? j.data : null;
+    } catch (e) { return null; }
+  }
+
   const creatorName = level => (level.publisher && level.publisher.username) || level.originalPublisher || 'unknown';
 
   // --- personal queue (saved in this browser, no account needed) — lbp.me's Queue, reimagined ---
@@ -491,6 +523,65 @@
   }
 
   // ---- about ----
+  // ---- your account ----
+  function signInCard(message) {
+    const nameI = h('input', { class: 'wide', type: 'text', placeholder: 'Your LBPPC name', autocomplete: 'username' });
+    const passI = h('input', { class: 'wide', type: 'password', placeholder: 'Password', autocomplete: 'current-password' });
+    const note = h('p', { class: message ? 'notice bad' : 'muted' }, message || '');
+    const button = h('button', { class: 'button', type: 'submit' }, icon('person'), 'Sign in');
+    return h('section', { class: 'card' },
+      h('div', { class: 'crumbs' }, h('a', { href: '#/' }, 'Home'), ' \u203a Account'),
+      h('h1', {}, 'Sign in'),
+      h('p', {}, 'Use the same name and password you created in the LBPPC launcher (Online \u203a Create account). ',
+        'The same account works in the game and here.'),
+      note,
+      h('form', { class: 'signin', onsubmit: async e => {
+          e.preventDefault();
+          if (!nameI.value.trim() || !passI.value) return;
+          button.disabled = true; button.replaceChildren('Signing in\u2026');
+          try { await signIn(nameI.value, passI.value); location.hash = '#/account'; accountPage(); }
+          catch (err) { show(signInCard(err.message)); }
+        } }, nameI, passI, button),
+      h('p', { class: 'muted' }, 'No account yet? Create one in the LBPPC launcher under Online. ',
+        'Signing in only works on a PC that can reach your server.'));
+  }
+  async function accountPage() {
+    if (!(await ensureOnline())) return show(offline());
+    updateAccountLink();
+    if (!authGet()) return show(signInCard());
+    show(loading());
+    const user = await me();
+    if (!user) return show(signInCard('Your session expired \u2014 please sign in again.'));
+    const s = user.statistics || {};
+    const bio = h('textarea', { class: 'wide', rows: 3, placeholder: 'A short bio\u2026' }, user.description || '');
+    const saveMsg = h('span', { class: 'muted' });
+    const grid = h('div', { class: 'grid' }, loading());
+    show(
+      h('section', { class: 'card detail' },
+        h('div', {}, picture(user.iconHash, 'avatar big', `${user.username}'s profile picture`)),
+        h('div', {},
+          h('div', { class: 'crumbs' }, h('a', { href: '#/' }, 'Home'), ' \u203a Your account'),
+          h('h1', {}, user.username),
+          h('div', { class: 'facts' },
+            h('div', { class: 'stat' }, h('b', {}, icon('level'), number(s.publishedLevels)), h('span', {}, 'levels')),
+            h('div', { class: 'stat' }, h('b', {}, icon('heart'), number(s.favourites)), h('span', {}, 'hearts'))),
+          h('p', {}, h('a', { class: 'button quiet', href: `#/user/${encodeURIComponent(user.username)}` }, icon('person'), 'View public profile'), ' ',
+            h('button', { class: 'button quiet', onclick: () => { authSet(null); accountPage(); } }, 'Sign out')),
+          h('h3', { style: 'margin-top:18px' }, 'Your bio'),
+          h('form', { class: 'signin', onsubmit: async e => {
+              e.preventDefault(); saveMsg.textContent = 'Saving\u2026';
+              try { const r = await apiSend('/users/me', { description: bio.value }, 'PATCH', authGet().token);
+                saveMsg.textContent = r.success ? 'Saved \u2713' : ('Couldn\u2019t save: ' + ((r.error && r.error.message) || 'error')); }
+              catch (err) { saveMsg.textContent = err.message; }
+            } }, bio, h('div', {}, h('button', { class: 'button', type: 'submit' }, 'Save bio'), ' ', saveMsg)),
+          h('p', { class: 'notice' }, 'Your profile picture is set in the LBPPC game (take a photo of your Sackperson in\u2011game) ',
+            'and it syncs here automatically \u2014 the game and this site share the same account.'))),
+      h('section', { class: 'card' }, h('h2', {}, icon('level'), 'Your levels'), grid));
+    get(`/levels/byUser?u=${encodeURIComponent(user.username)}&count=12`).then(r => {
+      grid.replaceChildren(...(r.data.length ? r.data.map(levelCard) : [h('p', { class: 'muted' }, 'You haven\u2019t published any levels yet.')]));
+    }).catch(e => grid.replaceChildren(problem(e)));
+  }
+
   async function about() {
     const instance = await connect();
     const input = h('input', { class: 'wide', type: 'url', placeholder: 'http://127.0.0.1:10061', value: localStorage.getItem('lbp3r-server') || '' });
@@ -540,6 +631,7 @@
       case 'creators': return creatorList(parts[1] === 'newest' ? 'newest' : 'mostHearted', page(parts[2]));
       case 'user': return userPage(parts[1] || '', page(parts[2]));
       case 'queue': return queuePage();
+      case 'account': return accountPage();
       case 'about': return about();
       default: return home();
     }
@@ -550,7 +642,7 @@
     const q = document.getElementById('search-box').value.trim();
     if (q) location.hash = `#/search/${encodeURIComponent(q)}`;
   });
-  window.addEventListener('hashchange', () => { route(); updateQueueCount(); });
-  fontsReady.finally(() => { route(); updateQueueCount(); });
+  window.addEventListener('hashchange', () => { route(); updateQueueCount(); updateAccountLink(); });
+  fontsReady.finally(() => { route(); updateQueueCount(); updateAccountLink(); });
   setInterval(() => refreshLive(true), Math.max(40, config.refreshSeconds || 60) * 1000);
 })();

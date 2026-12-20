@@ -333,3 +333,8 @@ img, svg, .desc, dl.meta dd, .creator { max-width: 100%; }
 
 /* the game-origin filter is labelled so it reads as a level filter, not a game picker */
 .chips-label { color: var(--ink-soft); font-family: var(--hand); font-weight: 700; font-size: 1.2rem; letter-spacing: .03em; align-self: center; margin-right: 2px; }
+
+/* --- account / sign-in --- */
+.signin { display: flex; flex-direction: column; gap: 10px; max-width: 460px; margin: 10px 0; }
+.signin textarea.wide { width: min(100%, 460px); font: inherit; resize: vertical; }
+#account-link { font-weight: 600; }
