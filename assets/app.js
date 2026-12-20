@@ -124,12 +124,16 @@
   // A picture from the server; a calm person tile when there is none or it can't be fetched
   const blank = cls => h('span', { class: `blank ${cls || ''}`, 'aria-hidden': 'true' }, icon('person'));
   function picture(hash, cls, alt) {
-    const ok = typeof hash === 'string' && /^[0-9a-f]{40}$/.test(hash) && api;
-    if (!ok) return blank(cls);
-    const img = h('img', { class: cls, alt: alt || '', loading: 'lazy', decoding: 'async', src: `${api}/assets/${hash}/image` });
+    if (!api || typeof hash !== 'string') return blank(cls);
+    let src = null;
+    if (/^[0-9a-f]{40}$/.test(hash)) src = `${api}/assets/${hash}/image`;               // an uploaded photo
+    else if (/^g\d+$/.test(hash)) src = `${origin()}/reimagined/avatar/${hash.slice(1)}`;  // a built-in avatar
+    if (!src) return blank(cls);
+    const img = h('img', { class: cls, alt: alt || '', loading: 'lazy', decoding: 'async', src });
     img.addEventListener('error', () => img.replaceWith(blank(cls)), { once: true });
     return img;
   }
+  const origin = () => (api || '').replace(/\/api\/v3$/, '');
 
   const creatorName = level => (level.publisher && level.publisher.username) || level.originalPublisher || 'unknown';
 
